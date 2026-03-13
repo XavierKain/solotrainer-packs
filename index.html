@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoloTrainer Packs — Client Pack Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --navy: #1B2B4B;
+      --gold: #F4A61F;
+      --gold-light: #FEF3C7;
+      --red-alert: #EF4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Barlow', sans-serif;
+      background: #F0F4F8;
+      color: #1E293B;
+    }
+    h1, h2, h3, .heading { font-family: 'Barlow Condensed', sans-serif; }
+
+    /* Sidebar */
+    #sidebar { background: var(--navy); min-height: 100vh; }
+    #sidebar .logo { font-family: 'Barlow Condensed', sans-serif; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px; border-radius: 8px; cursor: pointer;
+      color: #94A3B8; font-weight: 500; transition: all 200ms;
+    }
+    .nav-item:hover { background: rgba(244,166,31,0.15); color: #F4A61F; }
+    .nav-item.active { background: rgba(244,166,31,0.2); color: #F4A61F; }
+
+    /* Cards */
+    .card {
+      background: #fff; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      transition: box-shadow 200ms;
+    }
+    .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+
+    /* Client card */
+    .client-card { position: relative; overflow: hidden; }
+    .client-card .alert-bar {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 4px; background: var(--red-alert);
+    }
+    .client-card .ok-bar {
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 4px; background: #22C55E;
+    }
+
+    /* Progress bar */
+    .progress-bg { background: #E2E8F0; border-radius: 9999px; height: 8px; }
+    .progress-fill { height: 8px; border-radius: 9999px; transition: width 400ms ease; }
+
+    /* Badge */
+    .badge-alert { background: #FEE2E2; color: #B91C1C; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.04em; }
+    .badge-ok { background: #DCFCE7; color: #15803D; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.04em; }
+    .badge-warn { background: #FEF9C3; color: #854D0E; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: 0.04em; }
+
+    /* Buttons */
+    .btn-primary {
+      background: var(--gold); color: var(--navy);
+      font-weight: 700; padding: 10px 20px; border-radius: 8px;
+      cursor: pointer; border: none; transition: all 150ms;
+      font-family: 'Barlow', sans-serif; font-size: 0.9rem;
+    }
+    .btn-primary:hover { background: #E09A18; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(244,166,31,0.4); }
+    .btn-secondary {
+      background: transparent; color: var(--navy);
+      font-weight: 600; padding: 8px 16px; border-radius: 8px;
+      cursor: pointer; border: 2px solid #E2E8F0; transition: all 150ms;
+      font-family: 'Barlow', sans-serif; font-size: 0.875rem;
+    }
+    .btn-secondary:hover { border-color: var(--navy); background: #F8FAFC; }
+    .btn-danger { background: #FEE2E2; color: #B91C1C; font-weight: 600; padding: 6px 12px; border-radius: 6px; cursor: pointer; border: none; font-size: 0.8rem; transition: all 150ms; }
+    .btn-danger:hover { background: #FECACA; }
+    .btn-session {
+      background: var(--navy); color: #fff;
+      font-weight: 700; padding: 10px 24px; border-radius: 8px;
+      cursor: pointer; border: none; transition: all 150ms; font-size: 1rem;
+      font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.03em;
+    }
+    .btn-session:hover { background: #243B61; transform: scale(1.03); }
+    .btn-session:disabled { background: #94A3B8; cursor: not-allowed; transform: none; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.6);
+      backdrop-filter: blur(3px); z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; pointer-events: none; transition: opacity 200ms;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal-box {
+      background: #fff; border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+      width: 90%; max-width: 480px; padding: 32px;
+      transform: translateY(20px); transition: transform 200ms;
+    }
+    .modal-overlay.open .modal-box { transform: translateY(0); }
+
+    /* Input */
+    .input {
+      width: 100%; padding: 10px 14px; border: 2px solid #E2E8F0;
+      border-radius: 8px; font-family: 'Barlow', sans-serif; font-size: 0.95rem;
+      transition: border 150ms; outline: none; color: #1E293B;
+    }
+    .input:focus { border-color: var(--navy); }
+
+    /* Section */
+    .section { display: none; }
+    .section.active { display: block; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--navy); color: #fff; padding: 14px 20px;
+      border-radius: 10px; font-weight: 500; font-size: 0.9rem;
+      transform: translateY(80px); opacity: 0;
+      transition: all 300ms ease; z-index: 100;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* History list */
+    .session-entry { border-left: 3px solid #E2E8F0; padding-left: 12px; margin-bottom: 8px; }
+
+    /* Stat box */
+    .stat-box { background: #fff; border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    @media (max-width: 768px) {
+      #sidebar { min-height: auto; }
+      .layout { flex-direction: column; }
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #F0F4F8; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<div class="flex layout" style="min-height:100vh;">
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="w-64 flex-shrink-0 p-5 flex flex-col" style="min-height:100vh;">
+    <div class="logo mb-8 mt-2">
+      <div class="flex items-center gap-2">
+        <div style="width:36px;height:36px;background:var(--gold);border-radius:8px;display:flex;align-items:center;justify-content:center;">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#1B2B4B" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <div>
+          <div style="color:#F4A61F;font-size:1.1rem;font-weight:700;line-height:1.1;">SoloTrainer</div>
+          <div style="color:#64748B;font-size:0.7rem;letter-spacing:0.08em;text-transform:uppercase;">Pack Manager</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex flex-col gap-1 flex-1">
+      <div class="nav-item active" data-section="dashboard" onclick="showSection('dashboard', this)">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-item" data-section="clients" onclick="showSection('clients', this)">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Clients
+      </div>
+      <div class="nav-item" data-section="invoices" onclick="showSection('invoices', this)">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Invoices
+      </div>
+    </nav>
+
+    <div style="margin-top:auto;padding-top:20px;border-top:1px solid rgba(255,255,255,0.07);">
+      <button class="btn-primary" onclick="openAddClient()" style="width:100%;text-align:center;">
+        + Add Client
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="flex-1 p-6 overflow-auto">
+
+    <!-- DASHBOARD -->
+    <div id="section-dashboard" class="section active">
+      <h1 class="heading text-3xl font-bold mb-1" style="color:var(--navy);">Dashboard</h1>
+      <p class="text-slate-500 mb-6 text-sm">Overview of all your client packs</p>
+      <div class="grid grid-cols-2 gap-4 mb-8" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+        <div class="stat-box">
+          <div class="text-slate-500 text-xs uppercase tracking-wider mb-1 font-medium">Total Clients</div>
+          <div class="heading text-4xl font-bold" style="color:var(--navy);" id="stat-total">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="text-slate-500 text-xs uppercase tracking-wider mb-1 font-medium">Active Packs</div>
+          <div class="heading text-4xl font-bold" style="color:#22C55E;" id="stat-active">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="text-slate-500 text-xs uppercase tracking-wider mb-1 font-medium">Needs Renewal</div>
+          <div class="heading text-4xl font-bold" style="color:#EF4444;" id="stat-alert">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="text-slate-500 text-xs uppercase tracking-wider mb-1 font-medium">Sessions This Month</div>
+          <div class="heading text-4xl font-bold" style="color:var(--gold);" id="stat-month">0</div>
+        </div>
+      </div>
+      <h2 class="heading text-xl font-semibold mb-4" style="color:var(--navy);">All Clients</h2>
+      <div id="dashboard-grid" class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));"></div>
+      <div id="dashboard-empty" class="text-center py-16 text-slate-400" style="display:none;">
+        <svg style="margin:0 auto 12px;opacity:0.3;" width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <p class="font-medium">No clients yet</p>
+        <p class="text-sm mt-1">Click "Add Client" to get started</p>
+      </div>
+    </div>
+
+    <!-- CLIENTS -->
+    <div id="section-clients" class="section">
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="heading text-3xl font-bold" style="color:var(--navy);">Clients</h1>
+          <p class="text-slate-500 text-sm">Manage your training packs</p>
+        </div>
+        <button class="btn-primary" onclick="openAddClient()">+ New Client</button>
+      </div>
+      <div id="clients-list"></div>
+      <div id="clients-empty" class="text-center py-16 text-slate-400" style="display:none;">
+        <p class="font-medium">No clients yet</p>
+        <button class="btn-primary mt-4" onclick="openAddClient()">Add your first client</button>
+      </div>
+    </div>
+
+    <!-- INVOICES -->
+    <div id="section-invoices" class="section">
+      <h1 class="heading text-3xl font-bold mb-1" style="color:var(--navy);">Invoices</h1>
+      <p class="text-slate-500 mb-6 text-sm">Generate PDF invoices for your clients</p>
+      <div id="invoices-list" class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));"></div>
+      <div id="invoices-empty" class="text-center py-16 text-slate-400" style="display:none;">
+        <p class="font-medium">Add clients to generate invoices</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- CLIENT DETAIL MODAL -->
+<div id="modal-client" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-client')">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <h2 class="heading text-2xl font-bold" style="color:var(--navy);" id="modal-client-name">Client</h2>
+        <p class="text-slate-500 text-sm" id="modal-client-pack">Pack info</p>
+      </div>
+      <button onclick="closeModal('modal-client')" style="color:#94A3B8;font-size:1.5rem;line-height:1;background:none;border:none;cursor:pointer;">&#x2715;</button>
+    </div>
+    <div style="background:#F8FAFC;border-radius:12px;padding:20px;margin-bottom:20px;text-align:center;">
+      <div class="heading text-5xl font-bold" id="modal-sessions-remaining" style="color:var(--navy);">0</div>
+      <div class="text-slate-500 text-sm mt-1">sessions remaining</div>
+      <div class="progress-bg mt-3">
+        <div class="progress-fill" id="modal-progress-fill" style="background:var(--gold);width:0%;"></div>
+      </div>
+      <div class="text-slate-400 text-xs mt-2" id="modal-progress-label">0 / 0 used</div>
+    </div>
+    <div class="flex gap-2 mb-4">
+      <button class="btn-session flex-1" id="btn-log-session" onclick="logSession()">&#10003; Log Session</button>
+      <button class="btn-secondary" onclick="renewPack()">&#8634; Renew</button>
+    </div>
+    <div id="alert-banner" style="display:none;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:12px;margin-bottom:16px;color:#B91C1C;font-size:0.875rem;font-weight:500;"></div>
+    <div>
+      <h3 class="heading text-lg font-semibold mb-3" style="color:var(--navy);">Session History</h3>
+      <div id="modal-history" style="max-height:200px;overflow-y:auto;"></div>
+      <div id="modal-history-empty" class="text-slate-400 text-sm" style="display:none;">No sessions logged yet.</div>
+    </div>
+    <div class="flex justify-between items-center mt-6 pt-4" style="border-top:1px solid #F0F4F8;">
+      <button class="btn-danger" onclick="deleteCurrentClient()">Delete client</button>
+      <button class="btn-primary" onclick="openInvoiceModal()">Generate Invoice</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD CLIENT MODAL -->
+<div id="modal-add" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-add')">
+  <div class="modal-box">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="heading text-2xl font-bold" style="color:var(--navy);">New Client</h2>
+      <button onclick="closeModal('modal-add')" style="color:#94A3B8;font-size:1.5rem;line-height:1;background:none;border:none;cursor:pointer;">&#x2715;</button>
+    </div>
+    <div class="flex flex-col gap-4">
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Client Name *</label>
+        <input id="input-name" class="input" type="text" placeholder="e.g. Sarah Johnson" />
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Email</label>
+        <input id="input-email" class="input" type="email" placeholder="sarah@example.com" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Pack Sessions *</label>
+          <input id="input-sessions" class="input" type="number" min="1" max="100" value="10" />
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Pack Price ($)</label>
+          <input id="input-price" class="input" type="number" min="0" step="0.01" placeholder="200.00" />
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Pack Name</label>
+        <input id="input-pack-name" class="input" type="text" placeholder="e.g. 10-Session Strength Pack" />
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Notes</label>
+        <textarea id="input-notes" class="input" rows="2" placeholder="Goals, schedule, notes..."></textarea>
+      </div>
+    </div>
+    <div class="flex gap-3 mt-6">
+      <button class="btn-secondary flex-1" onclick="closeModal('modal-add')">Cancel</button>
+      <button class="btn-primary flex-1" onclick="saveClient()">Add Client</button>
+    </div>
+  </div>
+</div>
+
+<!-- INVOICE MODAL -->
+<div id="modal-invoice" class="modal-overlay" onclick="if(event.target===this)closeModal('modal-invoice')">
+  <div class="modal-box" style="max-width:540px;">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="heading text-2xl font-bold" style="color:var(--navy);">Generate Invoice</h2>
+      <button onclick="closeModal('modal-invoice')" style="color:#94A3B8;font-size:1.5rem;line-height:1;background:none;border:none;cursor:pointer;">&#x2715;</button>
+    </div>
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Trainer Name *</label>
+          <input id="inv-trainer" class="input" type="text" placeholder="Your Name" />
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Invoice #</label>
+          <input id="inv-number" class="input" type="text" />
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Trainer Email / Business</label>
+        <input id="inv-trainer-email" class="input" type="text" placeholder="trainer@example.com" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Pack Price ($) *</label>
+          <input id="inv-price" class="input" type="number" min="0" step="0.01" />
+        </div>
+        <div>
+          <label class="text-sm font-semibold text-slate-600 mb-1 block">Date</label>
+          <input id="inv-date" class="input" type="date" />
+        </div>
+      </div>
+      <div>
+        <label class="text-sm font-semibold text-slate-600 mb-1 block">Notes / Payment Terms</label>
+        <textarea id="inv-notes" class="input" rows="2" placeholder="Payment due within 7 days..."></textarea>
+      </div>
+    </div>
+    <div class="flex gap-3 mt-6">
+      <button class="btn-secondary flex-1" onclick="closeModal('modal-invoice')">Cancel</button>
+      <button class="btn-primary flex-1" onclick="generateInvoice()">Download PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- HIDDEN INVOICE TEMPLATE -->
+<div id="invoice-template" style="position:absolute;left:-9999px;top:-9999px;width:700px;"></div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+let clients = [];
+let currentClientId = null;
+
+function save() { localStorage.setItem('solotrainer_clients', JSON.stringify(clients)); }
+function load() { const d = localStorage.getItem('solotrainer_clients'); if(d) clients = JSON.parse(d); }
+function gid() { return 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2,7); }
+
+function showSection(name, el) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  if(el) el.classList.add('active');
+  renderAll();
+}
+
+function getStatus(c) {
+  if(c.remaining <= 0) return 'empty';
+  if(c.remaining <= 2) return 'alert';
+  if(c.remaining <= Math.ceil(c.total * 0.3)) return 'warn';
+  return 'ok';
+}
+
+function renderAll() { renderDashboard(); renderClients(); renderInvoices(); }
+
+function renderMiniCard(client) {
+  const st = getStatus(client);
+  const used = client.total - client.remaining;
+  const pct = Math.round((used / client.total) * 100);
+  const col = st==='alert'||st==='empty'?'#EF4444':st==='warn'?'#F59E0B':'#22C55E';
+  const badge = st==='alert'||st==='empty' ? '<span class="badge-alert">&#9888; RENEW</span>'
+    : st==='warn' ? '<span class="badge-warn">Low</span>'
+    : '<span class="badge-ok">Active</span>';
+  return `<div class="card client-card p-5 cursor-pointer" onclick="openClientModal('${client.id}')">
+    <div style="position:absolute;top:0;left:0;right:0;height:4px;background:${col};border-radius:12px 12px 0 0;"></div>
+    <div class="flex items-start justify-between mb-2 mt-1">
+      <div>
+        <div class="heading font-semibold text-lg" style="color:var(--navy);">${esc(client.name)}</div>
+        <div class="text-slate-400 text-xs">${esc(client.packName||(client.total+'-Session Pack'))}</div>
+      </div>${badge}
+    </div>
+    <div class="flex items-end gap-2 mb-3">
+      <span class="heading text-4xl font-bold" style="color:${col};">${client.remaining}</span>
+      <span class="text-slate-400 text-sm mb-1">/ ${client.total} left</span>
+    </div>
+    <div class="progress-bg"><div class="progress-fill" style="background:${col};width:${100-pct}%;"></div></div>
+  </div>`;
+}
+
+function renderDashboard() {
+  const grid = document.getElementById('dashboard-grid');
+  const empty = document.getElementById('dashboard-empty');
+  const now = new Date();
+  const mk = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  let mc = 0;
+  clients.forEach(c => (c.history||[]).forEach(h => { if(h.date.startsWith(mk)) mc++; }));
+  document.getElementById('stat-total').textContent = clients.length;
+  document.getElementById('stat-active').textContent = clients.filter(c=>c.remaining>0).length;
+  document.getElementById('stat-alert').textContent = clients.filter(c=>getStatus(c)==='alert'||getStatus(c)==='empty').length;
+  document.getElementById('stat-month').textContent = mc;
+  if(clients.length===0){ grid.style.display='none'; empty.style.display='block'; }
+  else { grid.style.display='grid'; empty.style.display='none'; grid.innerHTML=clients.map(renderMiniCard).join(''); }
+}
+
+function renderClients() {
+  const list = document.getElementById('clients-list');
+  const empty = document.getElementById('clients-empty');
+  if(clients.length===0){ list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  list.innerHTML = clients.map(c => {
+    const st = getStatus(c);
+    const used = c.total - c.remaining;
+    const pct = Math.round((used/c.total)*100);
+    const col = st==='alert'||st==='empty'?'#EF4444':st==='warn'?'#F59E0B':'#22C55E';
+    const last = c.history&&c.history.length>0 ? new Date(c.history[c.history.length-1].date).toLocaleDateString() : 'No sessions yet';
+    return `<div class="card p-5 mb-3 cursor-pointer" onclick="openClientModal('${c.id}')">
+      <div class="flex items-center gap-4">
+        <div style="width:48px;height:48px;background:linear-gradient(135deg,var(--navy),#2E4A7A);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <span style="color:var(--gold);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:1.2rem;">${esc(c.name.slice(0,2).toUpperCase())}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="heading font-semibold" style="color:var(--navy);">${esc(c.name)}</span>
+            ${st==='alert'||st==='empty'?'<span class="badge-alert">&#9888; RENEW</span>':st==='warn'?'<span class="badge-warn">Low</span>':'<span class="badge-ok">Active</span>'}
+          </div>
+          <div class="text-slate-400 text-xs mt-0.5">${esc(c.packName||c.total+'-Session Pack')}${c.email?' &middot; '+esc(c.email):''}</div>
+          <div class="progress-bg mt-2" style="height:5px;"><div class="progress-fill" style="background:${col};height:5px;width:${100-pct}%;"></div></div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="heading text-3xl font-bold" style="color:${col};">${c.remaining}</div>
+          <div class="text-slate-400 text-xs">left</div>
+        </div>
+      </div>
+      <div class="text-slate-400 text-xs mt-3">Last session: ${last}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderInvoices() {
+  const list = document.getElementById('invoices-list');
+  const empty = document.getElementById('invoices-empty');
+  if(clients.length===0){ list.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  list.innerHTML = clients.map(c => `<div class="card p-5">
+    <div class="heading font-semibold text-lg mb-1" style="color:var(--navy);">${esc(c.name)}</div>
+    <div class="text-slate-500 text-sm mb-3">${esc(c.packName||c.total+'-Session Pack')} &middot; ${c.total-c.remaining} sessions done</div>
+    ${c.price?`<div class="text-sm font-semibold mb-3" style="color:var(--gold);">Pack value: $${parseFloat(c.price).toFixed(2)}</div>`:''}
+    <button class="btn-primary" style="width:100%;" onclick="currentClientId='${c.id}';openInvoiceModal()">Generate PDF Invoice</button>
+  </div>`).join('');
+}
+
+function openClientModal(id) {
+  currentClientId = id;
+  const c = clients.find(x=>x.id===id); if(!c) return;
+  document.getElementById('modal-client-name').textContent = c.name;
+  document.getElementById('modal-client-pack').textContent = (c.packName||c.total+'-Session Pack')+(c.email?' · '+c.email:'');
+  document.getElementById('modal-sessions-remaining').textContent = c.remaining;
+  document.getElementById('btn-log-session').disabled = c.remaining<=0;
+  const used = c.total - c.remaining;
+  const pct = c.total>0?(used/c.total)*100:0;
+  const col = getStatus(c)==='alert'||getStatus(c)==='empty'?'#EF4444':getStatus(c)==='warn'?'#F59E0B':'#22C55E';
+  document.getElementById('modal-progress-fill').style.cssText = `background:${col};width:${pct}%;`;
+  document.getElementById('modal-progress-label').textContent = `${used} / ${c.total} sessions used`;
+  const ab = document.getElementById('alert-banner');
+  if(c.remaining<=0){ ab.style.display='block'; ab.innerHTML='&#128683; Pack is empty — renew to continue!'; }
+  else if(c.remaining<=2){ ab.style.display='block'; ab.innerHTML=`&#9888; Only ${c.remaining} session(s) left — time to renew!`; }
+  else { ab.style.display='none'; }
+  const hist = c.history||[];
+  const hEl = document.getElementById('modal-history');
+  const hEm = document.getElementById('modal-history-empty');
+  if(hist.length===0){ hEl.innerHTML=''; hEm.style.display='block'; }
+  else {
+    hEm.style.display='none';
+    hEl.innerHTML = [...hist].reverse().map((h,i)=>`<div class="session-entry mb-2">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-medium" style="color:var(--navy);">Session #${hist.length-i}</span>
+        <span class="text-slate-400 text-xs">${new Date(h.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</span>
+      </div>
+    </div>`).join('');
+  }
+  openModal('modal-client');
+}
+
+function logSession() {
+  const c = clients.find(x=>x.id===currentClientId); if(!c||c.remaining<=0) return;
+  c.remaining--; if(!c.history) c.history=[];
+  c.history.push({date:new Date().toISOString()});
+  save(); openClientModal(currentClientId); renderAll(); toast('&#10003; Session logged!');
+}
+
+function renewPack() {
+  const c = clients.find(x=>x.id===currentClientId); if(!c) return;
+  if(!confirm(`Renew pack for ${c.name}? This will reset to ${c.total} sessions.`)) return;
+  c.remaining=c.total; save(); openClientModal(currentClientId); renderAll(); toast('Pack renewed!');
+}
+
+function deleteCurrentClient() {
+  const c = clients.find(x=>x.id===currentClientId); if(!c) return;
+  if(!confirm(`Delete ${c.name}? This cannot be undone.`)) return;
+  clients=clients.filter(x=>x.id!==currentClientId); save(); closeModal('modal-client'); renderAll(); toast('Client deleted.');
+}
+
+function openAddClient() {
+  ['input-name','input-email','input-pack-name','input-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('input-sessions').value='10';
+  document.getElementById('input-price').value='';
+  openModal('modal-add');
+  setTimeout(()=>document.getElementById('input-name').focus(),200);
+}
+
+function saveClient() {
+  const name = document.getElementById('input-name').value.trim();
+  const sessions = parseInt(document.getElementById('input-sessions').value);
+  if(!name){alert('Please enter a client name.');return;}
+  if(!sessions||sessions<1){alert('Please enter a valid session count.');return;}
+  clients.push({
+    id:gid(), name, email:document.getElementById('input-email').value.trim(),
+    total:sessions, remaining:sessions,
+    price:document.getElementById('input-price').value.trim(),
+    packName:document.getElementById('input-pack-name').value.trim(),
+    notes:document.getElementById('input-notes').value.trim(),
+    history:[], createdAt:new Date().toISOString()
+  });
+  save(); closeModal('modal-add'); renderAll(); toast(`&#10003; ${name} added!`);
+}
+
+function openInvoiceModal() {
+  const c = clients.find(x=>x.id===currentClientId); if(!c) return;
+  const stored = JSON.parse(localStorage.getItem('solotrainer_trainer')||'{}');
+  document.getElementById('inv-trainer').value = stored.name||'';
+  document.getElementById('inv-trainer-email').value = stored.email||'';
+  document.getElementById('inv-price').value = c.price||'';
+  document.getElementById('inv-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('inv-notes').value = 'Payment due within 7 days. Thank you!';
+  document.getElementById('inv-number').value = 'INV-'+Date.now().toString().slice(-6);
+  if(document.getElementById('modal-client').classList.contains('open')) closeModal('modal-client');
+  openModal('modal-invoice');
+}
+
+function generateInvoice() {
+  const c = clients.find(x=>x.id===currentClientId); if(!c) return;
+  const trainer = document.getElementById('inv-trainer').value.trim();
+  const trainerEmail = document.getElementById('inv-trainer-email').value.trim();
+  const invNum = document.getElementById('inv-number').value.trim();
+  const price = document.getElementById('inv-price').value;
+  const date = document.getElementById('inv-date').value;
+  const notes = document.getElementById('inv-notes').value.trim();
+  localStorage.setItem('solotrainer_trainer', JSON.stringify({name:trainer,email:trainerEmail}));
+  const packName = c.packName||c.total+'-Session Pack';
+  const fd = date ? new Date(date+'T12:00:00').toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}) : '';
+  const rows = (c.history||[]).slice(-10).reverse().map((h,i)=>`<tr style="border-bottom:1px solid #F0F4F8;">
+    <td style="padding:8px 12px;color:#64748B;font-size:13px;">${new Date(h.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</td>
+    <td style="padding:8px 12px;font-size:13px;">Training Session</td>
+    <td style="padding:8px 12px;text-align:right;font-size:13px;">Completed</td>
+  </tr>`).join('');
+
+  document.getElementById('invoice-template').innerHTML = `
+  <div style="font-family:Arial,sans-serif;max-width:700px;margin:0 auto;padding:48px;color:#1E293B;background:#fff;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:40px;padding-bottom:24px;border-bottom:3px solid #1B2B4B;">
+      <div>
+        <div style="font-size:26px;font-weight:700;color:#1B2B4B;">${esc(trainer||'Personal Trainer')}</div>
+        <div style="color:#64748B;font-size:14px;margin-top:4px;">${esc(trainerEmail)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:0.08em;font-weight:600;">Invoice</div>
+        <div style="font-size:22px;font-weight:700;color:#1B2B4B;margin-top:2px;">${esc(invNum)}</div>
+        <div style="font-size:13px;color:#64748B;margin-top:4px;">${fd}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:40px;margin-bottom:36px;">
+      <div>
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#94A3B8;font-weight:600;margin-bottom:6px;">Bill To</div>
+        <div style="font-weight:600;font-size:16px;">${esc(c.name)}</div>
+        ${c.email?`<div style="color:#64748B;font-size:13px;margin-top:2px;">${esc(c.email)}</div>`:''}
+      </div>
+      <div>
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#94A3B8;font-weight:600;margin-bottom:6px;">Pack Details</div>
+        <div style="font-weight:600;font-size:15px;">${esc(packName)}</div>
+        <div style="color:#64748B;font-size:13px;">${c.total} sessions &bull; ${c.total-c.remaining} used &bull; ${c.remaining} remaining</div>
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+      <thead><tr style="background:#F8FAFC;">
+        <th style="padding:12px;text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:0.08em;color:#64748B;font-weight:600;">Description</th>
+        <th style="padding:12px;text-align:center;font-size:12px;text-transform:uppercase;color:#64748B;font-weight:600;">Qty</th>
+        <th style="padding:12px;text-align:right;font-size:12px;text-transform:uppercase;color:#64748B;font-weight:600;">Total</th>
+      </tr></thead>
+      <tbody><tr style="border-bottom:1px solid #F0F4F8;">
+        <td style="padding:14px 12px;"><div style="font-weight:600;">${esc(packName)}</div><div style="font-size:12px;color:#94A3B8;margin-top:2px;">Personal training sessions</div></td>
+        <td style="padding:14px 12px;text-align:center;color:#64748B;">${c.total}</td>
+        <td style="padding:14px 12px;text-align:right;font-weight:700;font-size:16px;">${price?'$'+parseFloat(price).toFixed(2):'&mdash;'}</td>
+      </tr></tbody>
+    </table>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:32px;">
+      <div style="background:#1B2B4B;color:#fff;border-radius:10px;padding:16px 28px;text-align:right;min-width:200px;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;opacity:0.7;margin-bottom:4px;">Total Due</div>
+        <div style="font-size:28px;font-weight:700;">${price?'$'+parseFloat(price).toFixed(2):'TBD'}</div>
+      </div>
+    </div>
+    ${rows?`<div style="margin-bottom:32px;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#94A3B8;font-weight:600;margin-bottom:10px;">Recent Sessions</div>
+      <table style="width:100%;border-collapse:collapse;"><thead><tr style="background:#F8FAFC;">
+        <th style="padding:8px 12px;text-align:left;font-size:11px;color:#94A3B8;font-weight:600;">Date</th>
+        <th style="padding:8px 12px;text-align:left;font-size:11px;color:#94A3B8;font-weight:600;">Description</th>
+        <th style="padding:8px 12px;text-align:right;font-size:11px;color:#94A3B8;font-weight:600;">Status</th>
+      </tr></thead><tbody>${rows}</tbody></table></div>`:''}
+    ${notes?`<div style="background:#F8FAFC;border-radius:8px;padding:16px;margin-bottom:24px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#94A3B8;font-weight:600;margin-bottom:6px;">Notes &amp; Payment Terms</div>
+      <div style="font-size:13px;color:#64748B;">${esc(notes)}</div></div>`:''}
+    <div style="padding-top:20px;border-top:2px solid #F0F4F8;text-align:center;">
+      <div style="font-size:12px;color:#94A3B8;">Generated by SoloTrainer Packs &bull; ${fd}</div>
+      <div style="margin-top:8px;"><span style="display:inline-block;background:#F4A61F;color:#1B2B4B;font-size:10px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:0.05em;">THANK YOU FOR YOUR BUSINESS</span></div>
+    </div>
+  </div>`;
+
+  const opt = { margin:0, filename:`Invoice-${c.name.replace(/\s+/g,'-')}-${invNum}.pdf`, image:{type:'jpeg',quality:0.98}, html2canvas:{scale:2,useCORS:true}, jsPDF:{unit:'px',format:[794,1123],orientation:'portrait'} };
+  closeModal('modal-invoice'); toast('Generating PDF...');
+  html2pdf().set(opt).from(document.getElementById('invoice-template')).save().then(()=>toast('&#10003; Invoice saved!'));
+}
+
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function toast(msg,d=2500){ const t=document.getElementById('toast'); t.innerHTML=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),d); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape') document.querySelectorAll('.modal-overlay.open').forEach(m=>m.classList.remove('open'));
+});
+
+load();
+if(clients.length===0){
+  clients=[
+    {id:gid(),name:'Sarah Johnson',email:'sarah@example.com',total:10,remaining:2,price:'250',packName:'10-Session Strength Pack',notes:'Focus: weight loss',history:[{date:new Date(Date.now()-15*864e5).toISOString()},{date:new Date(Date.now()-10*864e5).toISOString()},{date:new Date(Date.now()-5*864e5).toISOString()},{date:new Date(Date.now()-2*864e5).toISOString()},{date:new Date(Date.now()-864e5).toISOString()},{date:new Date(Date.now()-3*3600e3).toISOString()},{date:new Date(Date.now()-2*3600e3).toISOString()},{date:new Date(Date.now()-3600e3).toISOString()}],createdAt:new Date(Date.now()-30*864e5).toISOString()},
+    {id:gid(),name:'Marcus Lee',email:'marcus@example.com',total:20,remaining:14,price:'450',packName:'20-Session Performance Pack',notes:'Marathon prep',history:[{date:new Date(Date.now()-20*864e5).toISOString()},{date:new Date(Date.now()-14*864e5).toISOString()},{date:new Date(Date.now()-7*864e5).toISOString()},{date:new Date(Date.now()-3*864e5).toISOString()},{date:new Date(Date.now()-864e5).toISOString()},{date:new Date().toISOString()}],createdAt:new Date(Date.now()-45*864e5).toISOString()},
+    {id:gid(),name:'Emma Chen',email:'emma@example.com',total:5,remaining:1,price:'150',packName:'5-Session Intro Pack',notes:'',history:[{date:new Date(Date.now()-8*864e5).toISOString()},{date:new Date(Date.now()-5*864e5).toISOString()},{date:new Date(Date.now()-3*864e5).toISOString()},{date:new Date(Date.now()-864e5).toISOString()}],createdAt:new Date(Date.now()-20*864e5).toISOString()},
+  ];
+  save();
+}
+renderAll();
+</script>
+</body>
+</html>
